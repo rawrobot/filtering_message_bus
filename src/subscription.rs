@@ -152,8 +152,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::filter::MatchTopic;
     use crate::MessageBus;
+    use crate::filter::MatchTopic;
     use std::time::Duration;
     use tokio::time::{sleep, timeout};
 

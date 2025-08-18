@@ -36,11 +36,11 @@
 //!     let bus = MessageBus::new();
 //!     
 //!     let mut subscription = bus.subscribe_named(
-//!         "test-subscriber".to_string(),
+//!         "test".to_string(),
 //!         SimpleFilter
 //!     ).await?;
 //!     
-//!     // Send a message
+//!     // Send a message that matches the filter
 //!     bus.send(Topic("test".to_string()), Message("Hello!".to_string())).await?;
 //!     
 //!     // Receive the message

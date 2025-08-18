@@ -4,7 +4,7 @@ use crate::{BusError, Filter, Subscription, SubscriptionId};
 use std::collections::HashMap;
 use std::fmt::Debug;
 use std::sync::Arc;
-use tokio::sync::{mpsc, RwLock};
+use tokio::sync::{RwLock, mpsc};
 use tokio::task::JoinHandle;
 use tracing::{debug, warn};
 
@@ -397,9 +397,11 @@ mod tests {
         assert_eq!(msg2.0, "message2");
 
         // sub1 should not receive topic2 messages
-        assert!(timeout(Duration::from_millis(50), sub1.recv())
-            .await
-            .is_err());
+        assert!(
+            timeout(Duration::from_millis(50), sub1.recv())
+                .await
+                .is_err()
+        );
     }
 
     #[tokio::test]

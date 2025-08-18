@@ -1,9 +1,9 @@
 //! Comprehensive example showing all message bus features
 
-use filtering_message_bus::{filter::ClosureFilter, BusError, Filter, MessageBus};
+use filtering_message_bus::{BusError, Filter, MessageBus, filter::ClosureFilter};
 use std::{sync::Arc, time::Duration};
 use tokio::time::{sleep, timeout};
-use tracing::{info, warn, Level};
+use tracing::{Level, info, warn};
 
 #[derive(Clone, Debug, PartialEq)]
 struct Topic {
