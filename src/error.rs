@@ -8,23 +8,23 @@ pub enum BusError {
     /// The message bus has been shut down
     #[error("Message bus has been shut down")]
     BusShutdown,
-    
+
     /// A channel has been closed unexpectedly
     #[error("Channel has been closed for subscription '{0}'")]
     ChannelClosed(String),
-    
+
     /// A channel is full and cannot accept more messages
     #[error("Channel is full for subscription '{0}'")]
     ChannelFull(String),
-    
+
     /// The router task has died unexpectedly
     #[error("Router task has died unexpectedly")]
     RouterTaskDied,
-    
+
     /// Failed to subscribe to the bus
     #[error("Failed to create subscription '{0}'")]
     SubscriptionFailed(String),
-    
+
     /// Failed to unsubscribe from the bus
     #[error("Failed to unsubscribe '{0}'")]
     UnsubscribeFailed(String),
@@ -44,30 +44,36 @@ mod tests {
 
     #[test]
     fn test_error_display() {
-        assert_eq!(BusError::BusShutdown.to_string(), "Message bus has been shut down");
         assert_eq!(
-            BusError::ChannelClosed("test".to_string()).to_string(), 
+            BusError::BusShutdown.to_string(),
+            "Message bus has been shut down"
+        );
+        assert_eq!(
+            BusError::ChannelClosed("test".to_string()).to_string(),
             "Channel has been closed for subscription 'test'"
         );
         assert_eq!(
-            BusError::ChannelFull("test".to_string()).to_string(), 
+            BusError::ChannelFull("test".to_string()).to_string(),
             "Channel is full for subscription 'test'"
         );
-        assert_eq!(BusError::RouterTaskDied.to_string(), "Router task has died unexpectedly");
         assert_eq!(
-            BusError::SubscriptionFailed("test".to_string()).to_string(), 
+            BusError::RouterTaskDied.to_string(),
+            "Router task has died unexpectedly"
+        );
+        assert_eq!(
+            BusError::SubscriptionFailed("test".to_string()).to_string(),
             "Failed to create subscription 'test'"
         );
         assert_eq!(
-            BusError::UnsubscribeFailed("test".to_string()).to_string(), 
+            BusError::UnsubscribeFailed("test".to_string()).to_string(),
             "Failed to unsubscribe 'test'"
         );
         assert_eq!(
-            BusError::SubscriptionInactive("test".to_string()).to_string(), 
+            BusError::SubscriptionInactive("test".to_string()).to_string(),
             "Subscription 'test' is inactive"
         );
         assert_eq!(
-            BusError::NoMessageAvailable("test".to_string()).to_string(), 
+            BusError::NoMessageAvailable("test".to_string()).to_string(),
             "No message available for subscription 'test'"
         );
     }
@@ -76,7 +82,7 @@ mod tests {
     fn test_error_debug() {
         let error = BusError::BusShutdown;
         assert!(format!("{:?}", error).contains("BusShutdown"));
-        
+
         let error_with_sub = BusError::ChannelClosed("test".to_string());
         let debug_str = format!("{:?}", error_with_sub);
         assert!(debug_str.contains("ChannelClosed"));
@@ -88,7 +94,7 @@ mod tests {
         let error1 = BusError::ChannelClosed("test".to_string());
         let error2 = error1.clone();
         assert_eq!(error1, error2);
-        
+
         let error3 = BusError::BusShutdown;
         let error4 = error3.clone();
         assert_eq!(error3, error4);
@@ -98,7 +104,7 @@ mod tests {
     fn test_error_partial_eq() {
         assert_eq!(BusError::BusShutdown, BusError::BusShutdown);
         assert_ne!(
-            BusError::BusShutdown, 
+            BusError::BusShutdown,
             BusError::ChannelClosed("test".to_string())
         );
         assert_eq!(
@@ -131,11 +137,11 @@ mod tests {
         for error in errors {
             // Each error should have a non-empty display message
             assert!(!error.to_string().is_empty());
-            
+
             // Each error should be cloneable
             let cloned = error.clone();
             assert_eq!(error, cloned);
-            
+
             // Each error should have a debug representation
             assert!(!format!("{:?}", error).is_empty());
         }
@@ -144,7 +150,7 @@ mod tests {
     #[test]
     fn test_subscription_name_in_errors() {
         let subscription_name = "my-special-subscription";
-        
+
         let errors_with_subscription = vec![
             BusError::ChannelClosed(subscription_name.to_string()),
             BusError::ChannelFull(subscription_name.to_string()),
@@ -156,9 +162,12 @@ mod tests {
 
         for error in errors_with_subscription {
             let error_message = error.to_string();
-            assert!(error_message.contains(subscription_name), 
-                "Error message '{}' should contain subscription name '{}'", 
-                error_message, subscription_name);
+            assert!(
+                error_message.contains(subscription_name),
+                "Error message '{}' should contain subscription name '{}'",
+                error_message,
+                subscription_name
+            );
         }
     }
 }

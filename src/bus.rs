@@ -29,6 +29,10 @@ pub struct BusStats {
     pub messages_dropped: u64,
 }
 
+/// Type alias for the subscription storage map
+type SubscriptionMap<T, M> =
+    HashMap<SubscriptionId, (String, Box<dyn Filter<T, M>>, mpsc::Sender<M>)>;
+
 /// A generic filtering message bus
 pub struct MessageBus<T, M> {
     msg_tx: mpsc::Sender<(T, M)>,
@@ -78,10 +82,7 @@ where
         stats: Arc<RwLock<BusStats>>,
         is_shutdown: Arc<RwLock<bool>>,
     ) {
-        let mut subscriptions: HashMap<
-            SubscriptionId,
-            (String, Box<dyn Filter<T, M>>, mpsc::Sender<M>),
-        > = HashMap::new();
+        let mut subscriptions: SubscriptionMap<T, M> = HashMap::new();
 
         loop {
             tokio::select! {

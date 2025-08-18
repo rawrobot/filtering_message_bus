@@ -91,13 +91,26 @@ impl MQTTGlobFilter {
             return true;
         }
 
-        let topic_parts: Vec<&str> = if topic.is_empty() { vec![] } else { topic.split('/').collect() };
-        let pattern_parts: Vec<&str> = if pattern.is_empty() { vec![] } else { pattern.split('/').collect() };
+        let topic_parts: Vec<&str> = if topic.is_empty() {
+            vec![]
+        } else {
+            topic.split('/').collect()
+        };
+        let pattern_parts: Vec<&str> = if pattern.is_empty() {
+            vec![]
+        } else {
+            pattern.split('/').collect()
+        };
 
-        self.match_parts(&topic_parts, &pattern_parts, 0, 0)
+        Self::match_parts_static(&topic_parts, &pattern_parts, 0, 0)
     }
 
-    fn match_parts(&self, topic_parts: &[&str], pattern_parts: &[&str], topic_idx: usize, pattern_idx: usize) -> bool {
+    fn match_parts_static(
+        topic_parts: &[&str],
+        pattern_parts: &[&str],
+        topic_idx: usize,
+        pattern_idx: usize,
+    ) -> bool {
         // If we've consumed all pattern parts
         if pattern_idx >= pattern_parts.len() {
             // We match if we've also consumed all topic parts
@@ -122,12 +135,22 @@ impl MQTTGlobFilter {
         // Handle single-level wildcard "*"
         if pattern_part == "*" {
             // "*" matches any single level
-            return self.match_parts(topic_parts, pattern_parts, topic_idx + 1, pattern_idx + 1);
+            return Self::match_parts_static(
+                topic_parts,
+                pattern_parts,
+                topic_idx + 1,
+                pattern_idx + 1,
+            );
         }
 
         // Handle exact match
         if pattern_part == topic_part {
-            return self.match_parts(topic_parts, pattern_parts, topic_idx + 1, pattern_idx + 1);
+            return Self::match_parts_static(
+                topic_parts,
+                pattern_parts,
+                topic_idx + 1,
+                pattern_idx + 1,
+            );
         }
 
         // No match
@@ -159,12 +182,17 @@ mod tests {
 
     #[test]
     fn test_closure_filter() {
-        let filter = ClosureFilter::new(|topic: &TestTopic, _: &TestMessage| {
-            topic.0.starts_with("test")
-        });
+        let filter =
+            ClosureFilter::new(|topic: &TestTopic, _: &TestMessage| topic.0.starts_with("test"));
 
-        assert!(filter.matches(&TestTopic("test123".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("other".to_string()), &TestMessage("msg".to_string())));
+        assert!(filter.matches(
+            &TestTopic("test123".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("other".to_string()),
+            &TestMessage("msg".to_string())
+        ));
     }
 
     #[test]
@@ -173,28 +201,58 @@ mod tests {
             topic.0 == "test" && msg.0.len() > 3
         });
 
-        assert!(filter.matches(&TestTopic("test".to_string()), &TestMessage("long".to_string())));
-        assert!(!filter.matches(&TestTopic("test".to_string()), &TestMessage("hi".to_string())));
-        assert!(!filter.matches(&TestTopic("other".to_string()), &TestMessage("long".to_string())));
+        assert!(filter.matches(
+            &TestTopic("test".to_string()),
+            &TestMessage("long".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("test".to_string()),
+            &TestMessage("hi".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("other".to_string()),
+            &TestMessage("long".to_string())
+        ));
     }
 
     #[test]
     fn test_match_topic() {
         let filter = MatchTopic::new("exact/topic".to_string());
 
-        assert!(filter.matches(&TestTopic("exact/topic".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("other/topic".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("exact/topic/more".to_string()), &TestMessage("msg".to_string())));
+        assert!(filter.matches(
+            &TestTopic("exact/topic".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("other/topic".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("exact/topic/more".to_string()),
+            &TestMessage("msg".to_string())
+        ));
     }
 
     #[test]
     fn test_regex_filter() {
         let filter = RegexFilter::new(r"^test/\d+$").unwrap();
 
-        assert!(filter.matches(&TestTopic("test/123".to_string()), &TestMessage("msg".to_string())));
-        assert!(filter.matches(&TestTopic("test/456".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("test/abc".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("other/123".to_string()), &TestMessage("msg".to_string())));
+        assert!(filter.matches(
+            &TestTopic("test/123".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(filter.matches(
+            &TestTopic("test/456".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("test/abc".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("other/123".to_string()),
+            &TestMessage("msg".to_string())
+        ));
     }
 
     #[test]
@@ -207,50 +265,110 @@ mod tests {
     fn test_mqtt_glob_exact() {
         let filter = MQTTGlobFilter::new("home/living/temperature".to_string());
 
-        assert!(filter.matches(&TestTopic("home/living/temperature".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("home/living/humidity".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("home/living/temperature/sensor".to_string()), &TestMessage("msg".to_string())));
+        assert!(filter.matches(
+            &TestTopic("home/living/temperature".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("home/living/humidity".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("home/living/temperature/sensor".to_string()),
+            &TestMessage("msg".to_string())
+        ));
     }
 
     #[test]
     fn test_mqtt_glob_single_wildcard() {
         let filter = MQTTGlobFilter::new("home/*/temperature".to_string());
 
-        assert!(filter.matches(&TestTopic("home/living/temperature".to_string()), &TestMessage("msg".to_string())));
-        assert!(filter.matches(&TestTopic("home/kitchen/temperature".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("home/living/humidity".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("home/living/room/temperature".to_string()), &TestMessage("msg".to_string())));
+        assert!(filter.matches(
+            &TestTopic("home/living/temperature".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(filter.matches(
+            &TestTopic("home/kitchen/temperature".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("home/living/humidity".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("home/living/room/temperature".to_string()),
+            &TestMessage("msg".to_string())
+        ));
     }
 
     #[test]
     fn test_mqtt_glob_multi_wildcard() {
         let filter = MQTTGlobFilter::new("home/#".to_string());
 
-        assert!(filter.matches(&TestTopic("home/living/temperature".to_string()), &TestMessage("msg".to_string())));
-        assert!(filter.matches(&TestTopic("home/kitchen".to_string()), &TestMessage("msg".to_string())));
-        assert!(filter.matches(&TestTopic("home/living/room/sensor/1".to_string()), &TestMessage("msg".to_string())));
-        assert!(filter.matches(&TestTopic("home".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("office/room".to_string()), &TestMessage("msg".to_string())));
+        assert!(filter.matches(
+            &TestTopic("home/living/temperature".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(filter.matches(
+            &TestTopic("home/kitchen".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(filter.matches(
+            &TestTopic("home/living/room/sensor/1".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(filter.matches(
+            &TestTopic("home".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("office/room".to_string()),
+            &TestMessage("msg".to_string())
+        ));
     }
 
     #[test]
     fn test_mqtt_glob_root_wildcard() {
         let filter = MQTTGlobFilter::new("#".to_string());
 
-        assert!(filter.matches(&TestTopic("home/living/temperature".to_string()), &TestMessage("msg".to_string())));
-        assert!(filter.matches(&TestTopic("office".to_string()), &TestMessage("msg".to_string())));
-        assert!(filter.matches(&TestTopic("a/b/c/d/e".to_string()), &TestMessage("msg".to_string())));
+        assert!(filter.matches(
+            &TestTopic("home/living/temperature".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(filter.matches(
+            &TestTopic("office".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(filter.matches(
+            &TestTopic("a/b/c/d/e".to_string()),
+            &TestMessage("msg".to_string())
+        ));
     }
 
     #[test]
     fn test_mqtt_glob_mixed_wildcards() {
         let filter = MQTTGlobFilter::new("home/*/sensors/#".to_string());
 
-        assert!(filter.matches(&TestTopic("home/living/sensors/temperature".to_string()), &TestMessage("msg".to_string())));
-        assert!(filter.matches(&TestTopic("home/kitchen/sensors/humidity/1".to_string()), &TestMessage("msg".to_string())));
-        assert!(filter.matches(&TestTopic("home/bedroom/sensors".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("home/living/lights/main".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("office/main/sensors/temp".to_string()), &TestMessage("msg".to_string())));
+        assert!(filter.matches(
+            &TestTopic("home/living/sensors/temperature".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(filter.matches(
+            &TestTopic("home/kitchen/sensors/humidity/1".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(filter.matches(
+            &TestTopic("home/bedroom/sensors".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("home/living/lights/main".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("office/main/sensors/temp".to_string()),
+            &TestMessage("msg".to_string())
+        ));
     }
 
     #[test]
@@ -258,15 +376,30 @@ mod tests {
         // Empty topic
         let filter = MQTTGlobFilter::new("".to_string());
         assert!(filter.matches(&TestTopic("".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("home".to_string()), &TestMessage("msg".to_string())));
+        assert!(!filter.matches(
+            &TestTopic("home".to_string()),
+            &TestMessage("msg".to_string())
+        ));
 
         // Single level wildcard at different positions
         let filter = MQTTGlobFilter::new("*/temperature".to_string());
-        assert!(filter.matches(&TestTopic("home/temperature".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("home/living/temperature".to_string()), &TestMessage("msg".to_string())));
+        assert!(filter.matches(
+            &TestTopic("home/temperature".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("home/living/temperature".to_string()),
+            &TestMessage("msg".to_string())
+        ));
 
         let filter = MQTTGlobFilter::new("home/*".to_string());
-        assert!(filter.matches(&TestTopic("home/living".to_string()), &TestMessage("msg".to_string())));
-        assert!(!filter.matches(&TestTopic("home/living/room".to_string()), &TestMessage("msg".to_string())));
+        assert!(filter.matches(
+            &TestTopic("home/living".to_string()),
+            &TestMessage("msg".to_string())
+        ));
+        assert!(!filter.matches(
+            &TestTopic("home/living/room".to_string()),
+            &TestMessage("msg".to_string())
+        ));
     }
 }

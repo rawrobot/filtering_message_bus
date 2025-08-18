@@ -1,11 +1,11 @@
 //! Subscription management for the message bus
 
-use crate::{BusError, SubscriptionId};
 use crate::bus::SubscriptionCommand;
+use crate::{BusError, SubscriptionId};
 use tokio::sync::mpsc;
 
 /// A subscription to messages from the bus
-pub struct Subscription<T, M> 
+pub struct Subscription<T, M>
 where
     T: Send + Sync + Clone + 'static,
     M: Send + Sync + Clone + 'static,
@@ -67,38 +67,46 @@ where
     /// Try to receive a message without blocking
     pub fn try_recv(&mut self) -> Result<M, BusError> {
         if !self.is_active {
-            return Err(BusError::SubscriptionInactive (self.name.clone()));
+            return Err(BusError::SubscriptionInactive(self.name.clone()));
         }
-        
+
         match self.receiver.try_recv() {
             Ok(msg) => Ok(msg),
-            Err(mpsc::error::TryRecvError::Empty) => Err(BusError::NoMessageAvailable (self.name.clone())),
-            Err(mpsc::error::TryRecvError::Disconnected) => Err(BusError::ChannelClosed (self.name.clone())),
+            Err(mpsc::error::TryRecvError::Empty) => {
+                Err(BusError::NoMessageAvailable(self.name.clone()))
+            }
+            Err(mpsc::error::TryRecvError::Disconnected) => {
+                Err(BusError::ChannelClosed(self.name.clone()))
+            }
         }
     }
 
     /// Send a message through the bus
     pub async fn send(&self, topic: T, message: M) -> Result<(), BusError> {
         if !self.is_active {
-            return Err(BusError::SubscriptionInactive (self.name.clone()));
+            return Err(BusError::SubscriptionInactive(self.name.clone()));
         }
 
         match self.bus_sender.send((topic, message)).await {
             Ok(_) => Ok(()),
-            Err(mpsc::error::SendError(_)) => Err(BusError::ChannelClosed (self.name.clone())),
+            Err(mpsc::error::SendError(_)) => Err(BusError::ChannelClosed(self.name.clone())),
         }
     }
 
     /// Try to send a message without blocking
     pub fn try_send(&self, topic: T, message: M) -> Result<(), BusError> {
         if !self.is_active {
-            return Err(BusError::SubscriptionInactive (self.name.clone()));
+            return Err(BusError::SubscriptionInactive(self.name.clone()));
         }
 
         match self.bus_sender.try_send((topic, message)) {
             Ok(_) => Ok(()),
-            Err(mpsc::error::TrySendError::Full(_)) => Err(BusError::ChannelFull (self.name.clone())),
-            Err(mpsc::error::TrySendError::Closed(_)) => Err(BusError::ChannelClosed (self.name.clone())),
+            Err(mpsc::error::TrySendError::Full(_)) => {
+                Err(BusError::ChannelFull(self.name.clone()))
+            }
+            Err(mpsc::error::TrySendError::Closed(_)) => {
+                Err(BusError::ChannelClosed(self.name.clone()))
+            }
         }
     }
 
@@ -109,14 +117,18 @@ where
         }
 
         self.is_active = false;
-        
-        match self.sub_sender.send(SubscriptionCommand::Remove(self.id)).await {
+
+        match self
+            .sub_sender
+            .send(SubscriptionCommand::Remove(self.id))
+            .await
+        {
             Ok(_) => {
                 // Close the receiver
                 self.receiver.close();
                 Ok(())
-            },
-            Err(mpsc::error::SendError(_)) => Err(BusError::UnsubscribeFailed (self.name.clone())),
+            }
+            Err(mpsc::error::SendError(_)) => Err(BusError::UnsubscribeFailed(self.name.clone())),
         }
     }
 }
@@ -129,7 +141,9 @@ where
     fn drop(&mut self) {
         if self.is_active {
             // Try to send unsubscribe command, but don't block if it fails
-            let _ = self.sub_sender.try_send(SubscriptionCommand::Remove(self.id));
+            let _ = self
+                .sub_sender
+                .try_send(SubscriptionCommand::Remove(self.id));
             self.is_active = false;
         }
     }
@@ -138,10 +152,10 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::MessageBus;
     use crate::filter::MatchTopic;
+    use crate::MessageBus;
     use std::time::Duration;
-    use tokio::time::{timeout, sleep};
+    use tokio::time::{sleep, timeout};
 
     #[derive(Clone, Debug, PartialEq)]
     struct TestTopic(String);
@@ -169,9 +183,12 @@ mod tests {
         // Give router time to register
         sleep(Duration::from_millis(10)).await;
 
-        bus.send(TestTopic("hello".to_string()), TestMessage("world".to_string()))
-            .await
-            .unwrap();
+        bus.send(
+            TestTopic("hello".to_string()),
+            TestMessage("world".to_string()),
+        )
+        .await
+        .unwrap();
 
         sleep(Duration::from_millis(10)).await;
 
@@ -198,9 +215,12 @@ mod tests {
 
         sleep(Duration::from_millis(10)).await;
 
-        sub1.send(TestTopic("send".to_string()), TestMessage("from-sub1".to_string()))
-            .await
-            .unwrap();
+        sub1.send(
+            TestTopic("send".to_string()),
+            TestMessage("from-sub1".to_string()),
+        )
+        .await
+        .unwrap();
 
         sleep(Duration::from_millis(10)).await;
 
@@ -223,11 +243,17 @@ mod tests {
         sleep(Duration::from_millis(10)).await;
 
         // Should be empty initially
-        assert!(matches!(sub.try_recv(), Err(BusError::NoMessageAvailable { .. })));
+        assert!(matches!(
+            sub.try_recv(),
+            Err(BusError::NoMessageAvailable { .. })
+        ));
 
-        bus.send(TestTopic("hello".to_string()), TestMessage("world".to_string()))
-            .await
-            .unwrap();
+        bus.send(
+            TestTopic("hello".to_string()),
+            TestMessage("world".to_string()),
+        )
+        .await
+        .unwrap();
 
         sleep(Duration::from_millis(10)).await;
 
@@ -243,7 +269,10 @@ mod tests {
             .await
             .unwrap();
 
-        let result = sub.try_send(TestTopic("test".to_string()), TestMessage("msg".to_string()));
+        let result = sub.try_send(
+            TestTopic("test".to_string()),
+            TestMessage("msg".to_string()),
+        );
         assert!(result.is_ok());
     }
 
@@ -282,35 +311,58 @@ mod tests {
 
         assert!(!sub.is_active());
         assert!(sub.recv().await.is_none());
-        assert!(matches!(sub.try_recv(), Err(BusError::SubscriptionInactive { .. })));
+        assert!(matches!(
+            sub.try_recv(),
+            Err(BusError::SubscriptionInactive { .. })
+        ));
     }
 
     #[tokio::test]
     async fn test_error_messages_contain_subscription_name() {
         let bus = MessageBus::<TestTopic, TestMessage>::new();
         let mut sub = bus
-            .subscribe_named("my-test-subscription".to_string(), MatchTopic::new("hello".to_string()))
+            .subscribe_named(
+                "my-test-subscription".to_string(),
+                MatchTopic::new("hello".to_string()),
+            )
             .await
             .unwrap();
 
         sub.unsubscribe().await.unwrap();
 
         // Test that error messages contain the subscription name
-        let send_error = sub.send(TestTopic("test".to_string()), TestMessage("msg".to_string())).await;
-        assert!(matches!(send_error, Err(BusError::SubscriptionInactive (ref subscription )) if subscription == "my-test-subscription"));
+        let send_error = sub
+            .send(
+                TestTopic("test".to_string()),
+                TestMessage("msg".to_string()),
+            )
+            .await;
+        assert!(
+            matches!(send_error, Err(BusError::SubscriptionInactive (ref subscription )) if subscription == "my-test-subscription")
+        );
 
-        let try_send_error = sub.try_send(TestTopic("test".to_string()), TestMessage("msg".to_string()));
-        assert!(matches!(try_send_error, Err(BusError::SubscriptionInactive (ref subscription )) if subscription == "my-test-subscription"));
+        let try_send_error = sub.try_send(
+            TestTopic("test".to_string()),
+            TestMessage("msg".to_string()),
+        );
+        assert!(
+            matches!(try_send_error, Err(BusError::SubscriptionInactive (ref subscription )) if subscription == "my-test-subscription")
+        );
 
         let try_recv_error = sub.try_recv();
-        assert!(matches!(try_recv_error, Err(BusError::SubscriptionInactive (ref subscription )) if subscription == "my-test-subscription"));
+        assert!(
+            matches!(try_recv_error, Err(BusError::SubscriptionInactive (ref subscription )) if subscription == "my-test-subscription")
+        );
     }
 
     #[tokio::test]
     async fn test_subscription_id_and_name() {
         let bus = MessageBus::<TestTopic, TestMessage>::new();
         let sub = bus
-            .subscribe_named("unique-name".to_string(), MatchTopic::new("test".to_string()))
+            .subscribe_named(
+                "unique-name".to_string(),
+                MatchTopic::new("test".to_string()),
+            )
             .await
             .unwrap();
 
@@ -326,12 +378,12 @@ mod tests {
                 .subscribe_named("drop-test".to_string(), MatchTopic::new("test".to_string()))
                 .await
                 .unwrap();
-            
+
             sleep(Duration::from_millis(10)).await;
             let stats = bus.stats().await;
             assert_eq!(stats.active_subscriptions, 1);
         } // sub is dropped here
-        
+
         sleep(Duration::from_millis(20)).await;
         let stats = bus.stats().await;
         assert_eq!(stats.active_subscriptions, 0);
