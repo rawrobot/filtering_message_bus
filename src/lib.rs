@@ -23,11 +23,13 @@
 //! #[derive(Clone, Debug)]
 //! struct Message(String);
 //!
+//! const TOPIC: &str = "test";
+//!
 //! struct SimpleFilter;
 //!
 //! impl Filter<Topic, Message> for SimpleFilter {
 //!     fn matches(&self, topic: &Topic, _message: &Message) -> bool {
-//!         topic.0 == "test"
+//!         topic.0 ==  TOPIC
 //!     }
 //! }
 //!
@@ -36,12 +38,12 @@
 //!     let bus = MessageBus::new();
 //!     
 //!     let mut subscription = bus.subscribe_named(
-//!         "test".to_string(),
+//!          TOPIC.to_string(),
 //!         SimpleFilter
 //!     ).await?;
 //!     
 //!     // Send a message that matches the filter
-//!     bus.send(Topic("test".to_string()), Message("Hello!".to_string())).await?;
+//!     bus.send(Topic( TOPIC.to_string()), Message("Hello!".to_string())).await?;
 //!     
 //!     // Receive the message
 //!     if let Some(msg) = subscription.recv().await {

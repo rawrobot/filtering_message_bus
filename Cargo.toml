@@ -13,15 +13,15 @@ categories = ["asynchronous", "network-programming"]
 authors = ["Raw Robot <rawrobot@yahoo.com>"]
 
 [dependencies]
-tokio = { version = "1.0", features = ["full"] }
-uuid = { version = "1.0", features = ["v4" ] }
-thiserror = "2.0"
-tracing = "0.1"
-regex = "1.9"
+tokio = { version = "1.48.0", features = ["full"] }
+uuid = { version = "1.19.0", features = ["v4" ] }
+thiserror = "2.0.17"
+tracing = "0.1.44"
+regex = "1.12.2"
 
 [dev-dependencies]
 tokio-test = "0.4"
-tracing-subscriber = "0.3"
+tracing-subscriber = "0.3.22" 
 
 [[example]]
 name = "comprehensive"
