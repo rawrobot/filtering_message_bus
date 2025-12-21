@@ -37,15 +37,4 @@ jobs:
     - name: Test after update
       run: make test
 
-    - name: Create Pull Request
-      uses: peter-evans/create-pull-request@v5
-      with:
-        token: ${{ secrets.GITHUB_TOKEN }}
-        commit-message: 'chore: update dependencies'
-        title: 'chore: update dependencies'
-        body: |
-          Automated dependency update.
-          
-          Please review the changes and ensure all tests pass.
-        branch: update-dependencies
-        delete-branch: true
+    
